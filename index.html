@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>体重トラッカー</title>
+  <style>
+    :root {
+      --primary: #4f86f7;
+      --primary-dark: #3a6fd8;
+      --danger: #e55;
+      --success: #4caf50;
+      --bg: #f5f7fa;
+      --card: #fff;
+      --text: #222;
+      --text-muted: #666;
+      --border: #dde2ea;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.5rem;
+      padding: 20px 0 16px;
+      color: var(--text);
+    }
+
+    /* === Input Card === */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .weight-input-wrap {
+      flex: 1;
+      position: relative;
+    }
+
+    .weight-input-wrap input {
+      width: 100%;
+      font-size: 1.4rem;
+      font-weight: 600;
+      padding: 10px 40px 10px 12px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .weight-input-wrap input:focus {
+      border-color: var(--primary);
+    }
+
+    .unit-label {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    .btn {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .datetime-toggle {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toggle-link {
+      font-size: 0.82rem;
+      color: var(--primary);
+      cursor: pointer;
+      user-select: none;
+      text-decoration: underline;
+    }
+
+    .datetime-row {
+      margin-top: 10px;
+    }
+
+    .datetime-row input[type="datetime-local"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .datetime-row input[type="datetime-local"]:focus {
+      border-color: var(--primary);
+    }
+
+    .error-msg {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--danger);
+    }
+
+    /* === Chart === */
+    .chart-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      display: none;
+    }
+
+    .chart-card h2 {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    #chart {
+      display: block;
+      border-radius: 6px;
+    }
+
+    /* === History === */
+    .history-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      margin-bottom: 16px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .history-header h2 {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .export-btn {
+      font-size: 0.8rem;
+      color: var(--primary);
+      background: none;
+      border: 1px solid var(--primary);
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+
+    .export-btn:hover { background: #eef3ff; }
+
+    .empty-state {
+      text-align: center;
+      padding: 30px 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .entry-list {
+      list-style: none;
+    }
+
+    .entry-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.3s;
+      border-radius: 4px;
+    }
+
+    .entry-item:last-child { border-bottom: none; }
+
+    .entry-item.flash {
+      background: #d4f7d4;
+    }
+
+    .entry-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .entry-weight {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .entry-time {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .delete-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      background: #ffeaea;
+      color: var(--danger);
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .delete-btn:hover { background: #ffd0d0; }
+
+    /* === Snackbar === */
+    .snackbar {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #333;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+      transition: transform 0.3s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .snackbar.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .snackbar-undo {
+      color: #7ec8ff;
+      font-weight: 700;
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-size: 0.88rem;
+      padding: 0;
+    }
+
+    /* === Tooltip canvas overlay === */
+    .chart-wrap {
+      position: relative;
+    }
+
+    #chart-tooltip {
+      position: absolute;
+      background: rgba(0,0,0,0.75);
+      color: #fff;
+      font-size: 0.78rem;
+      padding: 5px 9px;
+      border-radius: 5px;
+      pointer-events: none;
+      display: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>体重トラッカー</h1>
+
+  <!-- Input Card -->
+  <div class="card">
+    <div class="input-row">
+      <div class="weight-input-wrap">
+        <input type="number" id="weightInput" min="20" max="300" step="0.1"
+               placeholder="65.0" autofocus>
+        <span class="unit-label">kg</span>
+      </div>
+      <button class="btn btn-primary" id="logBtn">記録する</button>
+    </div>
+    <div class="datetime-toggle">
+      <span class="toggle-link" id="datetimeToggle">日時を変更する</span>
+    </div>
+    <div class="datetime-row" id="datetimeRow" style="display:none;">
+      <input type="datetime-local" id="datetimeInput">
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- Chart Card -->
+  <div class="chart-card" id="chartCard">
+    <h2>推移グラフ</h2>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div id="chart-tooltip"></div>
+    </div>
+  </div>
+
+  <!-- History Card -->
+  <div class="history-card">
+    <div class="history-header">
+      <h2>履歴</h2>
+      <button class="export-btn" id="exportBtn">CSV出力</button>
+    </div>
+    <div class="empty-state" id="emptyState">まだ記録がありません。<br>体重を入力して記録しましょう！</div>
+    <ul class="entry-list" id="entryList"></ul>
+  </div>
+</div>
+
+<!-- Snackbar -->
+<div class="snackbar" id="snackbar">
+  <span id="snackbarMsg"></span>
+  <button class="snackbar-undo" id="undoBtn">元に戻す</button>
+</div>
+
+<script>
+  // ===================== Data Layer =====================
+  const STORAGE_KEY = 'weightEntries';
+
+  function loadEntries() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  function saveEntries(entries) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  }
+
+  function addEntry(weightKg, timestamp) {
+    const entries = loadEntries();
+    const id = Date.now() + '-' + Math.random().toString(16).slice(2, 6);
+    const entry = { id, weightKg, timestamp };
+    entries.unshift(entry); // newest first
+    saveEntries(entries);
+    return id;
+  }
+
+  function deleteEntryById(id) {
+    const entries = loadEntries();
+    const idx = entries.findIndex(e => e.id === id);
+    if (idx === -1) return null;
+    const [removed] = entries.splice(idx, 1);
+    saveEntries(entries);
+    return removed;
+  }
+
+  // ===================== Formatting =====================
+  function formatTimestamp(iso) {
+    const d = new Date(iso);
+    const y = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const da = String(d.getDate()).padStart(2, '0');
+    const h = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    const s = String(d.getSeconds()).padStart(2, '0');
+    return `${y}/${mo}/${da} ${h}:${mi}:${s}`;
+  }
+
+  // ===================== Render =====================
+  function render(flashId) {
+    const entries = loadEntries();
+    renderList(entries, flashId);
+    renderChart(entries);
+  }
+
+  function renderList(entries, flashId) {
+    const list = document.getElementById('entryList');
+    const empty = document.getElementById('emptyState');
+
+    list.innerHTML = '';
+    if (entries.length === 0) {
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+
+    entries.forEach(entry => {
+      const li = document.createElement('li');
+      li.className = 'entry-item';
+      li.dataset.id = entry.id;
+
+      li.innerHTML = `
+        <div class="entry-left">
+          <span class="entry-weight">${entry.weightKg.toFixed(1)} kg</span>
+          <span class="entry-time">${formatTimestamp(entry.timestamp)}</span>
+        </div>
+        <button class="delete-btn" aria-label="削除" data-id="${entry.id}">✕</button>
+      `;
+      list.appendChild(li);
+
+      if (entry.id === flashId) {
+        li.classList.add('flash');
+        setTimeout(() => li.classList.remove('flash'), 700);
+      }
+    });
+  }
+
+  // ===================== Chart =====================
+  function renderChart(entries) {
+    const card = document.getElementById('chartCard');
+    if (entries.length < 2) {
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = 'block';
+
+    const canvas = document.getElementById('chart');
+    const wrap = canvas.parentElement;
+    const W = Math.min(480, wrap.clientWidth || 400);
+    const H = 180;
+    canvas.width = W;
+    canvas.height = H;
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+
+    // Oldest first for plotting
+    const sorted = [...entries].reverse();
+
+    const weights = sorted.map(e => e.weightKg);
+    const minW = Math.min(...weights);
+    const maxW = Math.max(...weights);
+    const range = maxW - minW || 1;
+
+    const padL = 48, padR = 12, padT = 12, padB = 28;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    function xOf(i) {
+      return padL + (i / (sorted.length - 1)) * plotW;
+    }
+    function yOf(w) {
+      return padT + (1 - (w - minW) / range) * plotH;
+    }
+
+    // Grid lines
+    ctx.strokeStyle = '#e8ecf3';
+    ctx.lineWidth = 1;
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      const w = minW + (range * i) / steps;
+      const y = yOf(w);
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(W - padR, y);
+      ctx.stroke();
+      ctx.fillStyle = '#999';
+      ctx.font = '10px sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(w.toFixed(1), padL - 4, y + 3);
+    }
+
+    // X-axis date labels
+    ctx.fillStyle = '#999';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    const maxLabels = Math.min(sorted.length, 5);
+    const step = Math.max(1, Math.floor((sorted.length - 1) / (maxLabels - 1)));
+    for (let i = 0; i < sorted.length; i += step) {
+      const d = new Date(sorted[i].timestamp);
+      const label = `${d.getMonth() + 1}/${d.getDate()}`;
+      ctx.fillText(label, xOf(i), H - padB + 14);
+    }
+
+    // Line
+    ctx.strokeStyle = '#4f86f7';
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    sorted.forEach((e, i) => {
+      const x = xOf(i), y = yOf(e.weightKg);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // Dots
+    sorted.forEach((e, i) => {
+      const x = xOf(i), y = yOf(e.weightKg);
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.strokeStyle = '#4f86f7';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+
+    // Store sorted for hover
+    canvas._sorted = sorted;
+    canvas._coords = sorted.map((e, i) => ({ x: xOf(i), y: yOf(e.weightKg), entry: e }));
+  }
+
+  // Chart hover
+  const canvas = document.getElementById('chart');
+  const tooltip = document.getElementById('chart-tooltip');
+
+  canvas.addEventListener('mousemove', (e) => {
+    if (!canvas._coords || canvas._coords.length === 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+
+    let nearest = null, minDist = Infinity;
+    canvas._coords.forEach(pt => {
+      const d = Math.hypot(pt.x - mx, pt.y - my);
+      if (d < minDist) { minDist = d; nearest = pt; }
+    });
+
+    if (nearest && minDist < 24) {
+      tooltip.style.display = 'block';
+      tooltip.style.left = (nearest.x + 10) + 'px';
+      tooltip.style.top = (nearest.y - 28) + 'px';
+      tooltip.textContent = `${nearest.entry.weightKg.toFixed(1)} kg  ${formatTimestamp(nearest.entry.timestamp)}`;
+    } else {
+      tooltip.style.display = 'none';
+    }
+  });
+
+  canvas.addEventListener('mouseleave', () => {
+    tooltip.style.display = 'none';
+  });
+
+  window.addEventListener('resize', () => {
+    const entries = loadEntries();
+    renderChart(entries);
+  });
+
+  // ===================== Snackbar / Undo =====================
+  let lastDeleted = null;
+  let snackbarTimer = null;
+
+  function showSnackbar(msg, showUndo) {
+    const sb = document.getElementById('snackbar');
+    const msgEl = document.getElementById('snackbarMsg');
+    const undoBtn = document.getElementById('undoBtn');
+    msgEl.textContent = msg;
+    undoBtn.style.display = showUndo ? 'inline' : 'none';
+    sb.classList.add('show');
+    clearTimeout(snackbarTimer);
+    snackbarTimer = setTimeout(() => {
+      sb.classList.remove('show');
+      lastDeleted = null;
+    }, 4000);
+  }
+
+  document.getElementById('undoBtn').addEventListener('click', () => {
+    if (!lastDeleted) return;
+    const entries = loadEntries();
+    // Re-insert in correct chronological position
+    const ts = new Date(lastDeleted.timestamp).getTime();
+    let idx = entries.findIndex(e => new Date(e.timestamp).getTime() <= ts);
+    if (idx === -1) idx = entries.length;
+    entries.splice(idx, 0, lastDeleted);
+    saveEntries(entries);
+    lastDeleted = null;
+    clearTimeout(snackbarTimer);
+    document.getElementById('snackbar').classList.remove('show');
+    render(null);
+  });
+
+  // ===================== Event Handlers =====================
+  // Datetime toggle
+  const datetimeToggle = document.getElementById('datetimeToggle');
+  const datetimeRow = document.getElementById('datetimeRow');
+  const datetimeInput = document.getElementById('datetimeInput');
+
+  function nowLocalString() {
+    const d = new Date();
+    d.setSeconds(d.getSeconds());
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  datetimeInput.value = nowLocalString();
+
+  datetimeToggle.addEventListener('click', () => {
+    const visible = datetimeRow.style.display !== 'none';
+    datetimeRow.style.display = visible ? 'none' : 'block';
+    datetimeToggle.textContent = visible ? '日時を変更する' : '日時を閉じる';
+    if (!visible) datetimeInput.value = nowLocalString();
+  });
+
+  // Log button
+  document.getElementById('logBtn').addEventListener('click', handleSubmit);
+  document.getElementById('weightInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleSubmit();
+  });
+
+  function handleSubmit() {
+    const rawVal = document.getElementById('weightInput').value.trim();
+    const errEl = document.getElementById('errorMsg');
+    const btn = document.getElementById('logBtn');
+
+    const w = parseFloat(rawVal);
+    if (isNaN(w) || w < 20 || w > 300) {
+      errEl.textContent = '20〜300 の範囲で体重を入力してください。';
+      return;
+    }
+    errEl.textContent = '';
+
+    // Determine timestamp
+    let timestamp;
+    if (datetimeRow.style.display !== 'none' && datetimeInput.value) {
+      // User specified a date — we capture it and add seconds from actual current time
+      const localStr = datetimeInput.value; // "YYYY-MM-DDTHH:MM"
+      const now = new Date();
+      const sec = String(now.getSeconds()).padStart(2, '0');
+      timestamp = new Date(`${localStr}:${sec}`).toISOString();
+    } else {
+      timestamp = new Date().toISOString();
+    }
+
+    const id = addEntry(w, timestamp);
+
+    // Button feedback
+    btn.textContent = '保存済み';
+    btn.disabled = true;
+    setTimeout(() => {
+      btn.textContent = '記録する';
+      btn.disabled = false;
+    }, 1000);
+
+    document.getElementById('weightInput').value = '';
+    document.getElementById('weightInput').focus();
+
+    render(id);
+  }
+
+  // Delete via event delegation
+  document.getElementById('entryList').addEventListener('click', e => {
+    const btn = e.target.closest('.delete-btn');
+    if (!btn) return;
+    const id = btn.dataset.id;
+    const removed = deleteEntryById(id);
+    if (removed) {
+      lastDeleted = removed;
+      showSnackbar(`${removed.weightKg.toFixed(1)} kg の記録を削除しました`, true);
+      render(null);
+    }
+  });
+
+  // CSV Export
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const entries = loadEntries();
+    if (entries.length === 0) {
+      showSnackbar('エクスポートするデータがありません', false);
+      return;
+    }
+    const rows = ['日時,体重(kg)'];
+    entries.forEach(e => rows.push(`"${formatTimestamp(e.timestamp)}",${e.weightKg}`));
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `体重記録_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ===================== Init =====================
+  render(null);
+</script>
+</body>
+</html>
